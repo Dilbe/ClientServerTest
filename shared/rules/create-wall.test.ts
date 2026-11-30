@@ -85,7 +85,7 @@ const created = (events: GameEvent[]) => events.find((e) => e.type === "wallCrea
 test("a rank 9 caster has create wall, with a cooldown of 5, down to 2", () => {
   assert.ok(!abilitiesOf("caster", 8).includes("createWall"));
   assert.ok(abilitiesOf("caster", 9).includes("createWall"));
-  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("createWall", "cooldown", n)), [10, 40, 90]);
+  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("createWall", "cooldown", n)), [10, 30, 60]);
   const three: Upgrade[] = [1, 2, 3].map(() => ({ ability: "createWall", upgrade: "cooldown", paid: 1 }));
   assert.equal(nextAbilityUpgradeCost(three, "createWall", "cooldown"), undefined);
   assert.deepEqual(

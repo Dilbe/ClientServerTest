@@ -130,8 +130,8 @@ test("the preview shows a recall that won't go through", () => {
   assert.deepEqual(preview.cancellations, [{ type: "planCancelled", characterId: C, action: 0, reason: "no charges used" }]);
 });
 
-test("the cooldown upgrade costs 10, 40, 90, down to 1", () => {
-  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("recall", "cooldown", n)), [10, 40, 90]);
+test("the cooldown upgrade costs 10, 30, 60, down to 1", () => {
+  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("recall", "cooldown", n)), [10, 30, 60]);
   const three: Upgrade[] = [1, 2, 3].map(() => ({ ability: "recall", upgrade: "cooldown", paid: 1 }));
   assert.equal(nextAbilityUpgradeCost(three, "recall", "cooldown"), undefined);
   assert.equal(abilityStats("recall", baseStats("caster"), { recall: { cooldown: 3 } }).at(-1)!.value, "1 turn");

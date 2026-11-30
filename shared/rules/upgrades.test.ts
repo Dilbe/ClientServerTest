@@ -7,7 +7,7 @@ import { FIRST_DUNGEON_MAP } from "./dungeon-map.ts";
 import { newGameState } from "./turn.ts";
 import { ABILITIES, ABILITY_IDS, type AbilityUpgradeId } from "./abilities.ts";
 import { baseStats, CLASS_IDS, hasStat, statsOf, type ClassId } from "./classes.ts";
-import { costOf, powerCost } from "./costs.ts";
+import { costOf, powerCost, triangularCost } from "./costs.ts";
 import {
   applyUpgrade,
   buyUpgrade,
@@ -43,6 +43,10 @@ test("a cost that is a whole number isn't rounded up past it by floating point",
   assert.equal(costOf(powerCost(1, 1.6), 32), 256);
   // A cost that isn't whole is still rounded up: 2^1.6 = 3.03...
   assert.equal(costOf(powerCost(1, 1.6), 2), 4);
+});
+
+test("a triangular cost rises by one more step each time: 10, 30, 60, 100", () => {
+  assert.deepEqual([1, 2, 3, 4].map((n) => costOf(triangularCost(10), n)), [10, 30, 60, 100]);
 });
 
 test("the first costs of every class and stat follow design.md, Upgrade points, The tank, The healer, The ranger and The caster", () => {

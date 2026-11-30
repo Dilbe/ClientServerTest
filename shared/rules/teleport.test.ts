@@ -75,7 +75,7 @@ test("a rank 8 caster has teleport, with a cooldown of 4 and only a cooldown upg
     abilityStats("teleport", baseStats("caster")).map((row) => row.value),
     ["1 to 5 hexes, no line of sight needed", "4 turns"],
   );
-  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("teleport", "cooldown", n)), [10, 40, 90]);
+  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("teleport", "cooldown", n)), [10, 30, 60]);
   assert.equal(abilityUpgradeCost("teleport", "range", 1), undefined);
 });
 

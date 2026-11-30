@@ -249,7 +249,7 @@ test("the preview shows whom a frost wave hits, and a frozen monster attacking b
 // --- Upgrades ---
 
 test("frost wave's upgrades: cooldown, charges and length", () => {
-  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("frostWave", "cooldown", n)), [10, 40, 90]);
+  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("frostWave", "cooldown", n)), [10, 30, 60]);
   assert.deepEqual([1, 2].map((n) => abilityUpgradeCost("frostWave", "charges", n)), [10, 29]);
   assert.deepEqual([1, 2].map((n) => abilityUpgradeCost("frostWave", "length", n)), [5, 15]);
   const two: Upgrade[] = [1, 2].map(() => ({ ability: "frostWave", upgrade: "length", paid: 1 }));
