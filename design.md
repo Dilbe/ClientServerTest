@@ -1862,6 +1862,9 @@ its entries.
   | Cooldown (any ability) | 10 | 2 | 10, 40, 90 | 3 upgrades (cooldown 1) |
   | Charge range | 5 | 1.5 | 5, 15 | 2 upgrades (6 hexes) |
 
+  The caster's cooldowns are the exception: they cost 10, 30, 60 (see
+  [The caster](#the-caster)).
+
 - Like stat upgrades, they are **permanent**, keep what was paid for them,
   and go with the others when a character
   [resets its upgrades](#resetting-upgrades). A ranked-up or bought
@@ -2117,6 +2120,12 @@ of [Advanced classes](#advanced-classes).
 
   With rounding down, every second attack damage upgrade adds 1 to the
   melee damage; every upgrade adds 1 to the spells.
+- **Its cooldown upgrades are cheaper** than every other class's (issue
+  #445): a triangular scale, 10 × *n*(*n* + 1) / 2, so **10, 30, 60** for
+  the 3 upgrades each spell with a cooldown has, instead of 10, 40, 90.
+  Each upgrade costs one step of 10 more than the one before. This is for
+  every caster spell with a cooldown: recall, focus, frost wave, teleport
+  and create wall.
 
 #### New mechanics
 
@@ -2234,11 +2243,12 @@ and stay at higher ranks, and **a plan holds at most one of each**.
   plan leaves the caster on. It needs no target.
 - **On the map** a planned recall is a ring on the caster's hex. The log
   says which charges came back.
-- **Upgrades**: only the cooldown, **down to 1** like every other ability:
+- **Upgrades**: only the cooldown, **down to 1** like every other ability,
+  priced as the caster's other cooldowns:
 
   | Upgrade | Cost of the *n*-th upgrade | Costs | Limit |
   |---|---|---|---|
-  | Cooldown | 10 × *n*<sup>2</sup> | 10, 40, 90 | 3 upgrades (cooldown 1) |
+  | Cooldown | 10 × *n*(*n* + 1) / 2 | 10, 30, 60 | 3 upgrades (cooldown 1) |
 
 ##### Focus (rank 6)
 
@@ -2273,7 +2283,7 @@ Added in issue #436, so every caster rank has it.
 
   | Upgrade | Cost of the *n*-th upgrade | Costs | Limit |
   |---|---|---|---|
-  | Cooldown | 10 × *n*<sup>2</sup> | 10, 40, 90 | 3 upgrades (cooldown 0) |
+  | Cooldown | 10 × *n*(*n* + 1) / 2 | 10, 30, 60 | 3 upgrades (cooldown 0) |
 
 - **Watch in playtesting**: focus together with recall could let a caster
   cycle its strong spells quickly. A fully upgraded caster that focuses
@@ -2308,7 +2318,7 @@ Added in issue #436, so every caster rank has it.
 
   | Upgrade | Cost of the *n*-th upgrade | Costs | Limit |
   |---|---|---|---|
-  | Cooldown | 10 × *n*<sup>2</sup> | 10, 40, 90 | 3 upgrades (cooldown 1) |
+  | Cooldown | 10 × *n*(*n* + 1) / 2 | 10, 30, 60 | 3 upgrades (cooldown 1) |
   | +1 charge | 10 × *n*<sup>1.5</sup> | 10, 29 | 2 upgrades (4 charges) |
   | +1 length | 5 × *n*<sup>1.5</sup> | 5, 15 | 2 upgrades (5 hexes) |
 
@@ -2331,7 +2341,8 @@ Added in issue #436, so every caster rank has it.
   playback and log show the caster vanishing and appearing.
 - **The server checks** the distance and the room when the plan comes in;
   the free hex is checked when it is carried out.
-- **Upgrades**: only the cooldown.
+- **Upgrades**: only the cooldown, priced as the caster's other cooldowns
+  (10, 30, 60).
 
 ##### Create wall (rank 9)
 
@@ -2357,9 +2368,9 @@ Added in issue #436, so every caster rank has it.
   edge and the turns left on it. The log says when it goes up and when it
   goes away.
 - **Upgrades**: the cooldown, **down to 2**: 5 → 4 → 3 → 2, so at most 3
-  upgrades, priced as other cooldowns (10, 40, 90). A wall is gone at the
-  start of the turn the next one can be cast, so two of one caster's walls
-  never stand at the same time. (Proposed by Claude.)
+  upgrades, priced as the caster's other cooldowns (10, 30, 60). A wall is
+  gone at the start of the turn the next one can be cast, so two of one
+  caster's walls never stand at the same time. (Proposed by Claude.)
 - **Watch in playtesting**: walling in an archer, or closing a corridor,
   may be very strong.
 

@@ -1,7 +1,7 @@
 // Upgrade costs (design.md, Upgrade points and Ability upgrades): every stat
 // and ability upgrade has a cost formula, a function that gives the cost of
 // the n-th upgrade (n = 1 for the first). Any formula fits; these helpers
-// cover the common shape and the rounding.
+// cover the common shapes and the rounding.
 
 /** A formula for the n-th upgrade's cost, before rounding. */
 export type CostFormula = (n: number) => number;
@@ -13,6 +13,16 @@ export type CostFormula = (n: number) => number;
  */
 export function powerCost(firstUpgradeCost: number, exponent: number): CostFormula {
   return (n) => firstUpgradeCost * n ** exponent;
+}
+
+/**
+ * first upgrade cost × the n-th triangular number, n(n+1)/2: each upgrade
+ * costs one step more than the one before, so with 10 the costs are 10, 30,
+ * 60, 100. Gentler than a square (10, 40, 90, 160). The caster's cooldown
+ * upgrades have this shape.
+ */
+export function triangularCost(firstUpgradeCost: number): CostFormula {
+  return (n) => (firstUpgradeCost * n * (n + 1)) / 2;
 }
 
 /**

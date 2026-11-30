@@ -125,8 +125,8 @@ test("one focus per plan, and none while it is on cooldown", () => {
   assert.equal(abilitiesLine(after.characters[0]!, []), "Fireball 3/3 ✓ · Recall 2 · Focus 3 · Frost wave 2/2 ✓ · Teleport ✓");
 });
 
-test("the cooldown upgrade costs 10, 40, 90, down to 0", () => {
-  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("focus", "cooldown", n)), [10, 40, 90]);
+test("the cooldown upgrade costs 10, 30, 60, down to 0", () => {
+  assert.deepEqual([1, 2, 3].map((n) => abilityUpgradeCost("focus", "cooldown", n)), [10, 30, 60]);
   const three: Upgrade[] = [1, 2, 3].map(() => ({ ability: "focus", upgrade: "cooldown", paid: 1 }));
   assert.equal(nextAbilityUpgradeCost(three, "focus", "cooldown"), undefined);
   assert.equal(abilityStats("focus", baseStats("caster"), { focus: { cooldown: 3 } }).at(-1)!.value, "0 turns");
