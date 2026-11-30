@@ -125,10 +125,10 @@ function cooldownUpgrade(cooldown: number, cost: CostFormula = powerCost(10, 2))
 }
 
 /**
- * The caster's cooldown upgrades (design.md, The caster) are cheaper than
- * the others: 10, 30, 60 (a triangular scale), not 10, 40, 90.
+ * 10, 30, 60, 100: cheaper than a square (10, 40, 90, 160). Used for the
+ * caster's cooldown upgrades (design.md, The caster).
  */
-const CASTER_COOLDOWN_COST = triangularCost(10);
+const TRIANGULAR_COST = triangularCost(10);
 
 /** Taunt's +1 hex of range (design.md, Taunt): 10, 40, 90, 160, for a range of 5 at most. */
 const TAUNT_RANGE_UPGRADE: AbilityUpgradeDefinition = { step: "+1", cost: powerCost(10, 2), maxUpgrades: 4 };
@@ -230,7 +230,7 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     maxPerPlan: 1,
     charges: 2,
     upgrades: {
-      cooldown: cooldownUpgrade(4, CASTER_COOLDOWN_COST),
+      cooldown: cooldownUpgrade(4, TRIANGULAR_COST),
       charges: { step: "+1", cost: powerCost(10, 1.5), maxUpgrades: 2, unit: "charge per game" },
       length: FROST_WAVE_LENGTH_UPGRADE,
     },
@@ -242,7 +242,7 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
       "but not into a room behind a closed door.",
     cooldown: 4,
     maxPerPlan: 1,
-    upgrades: { cooldown: cooldownUpgrade(4, CASTER_COOLDOWN_COST) },
+    upgrades: { cooldown: cooldownUpgrade(4, TRIANGULAR_COST) },
   },
   meteor: {
     name: "Meteor",
@@ -263,7 +263,7 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     cooldown: 5,
     maxPerPlan: 1,
     // Down to 2, so two walls of one caster never stand at the same time (design.md, Create wall).
-    upgrades: { cooldown: { step: "−1", cost: CASTER_COOLDOWN_COST, maxUpgrades: 3 } },
+    upgrades: { cooldown: { step: "−1", cost: TRIANGULAR_COST, maxUpgrades: 3 } },
   },
   recall: {
     name: "Recall",
@@ -272,7 +272,7 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
       "not asleep behind a closed door, and not on guard.",
     cooldown: 4,
     maxPerPlan: 1,
-    upgrades: { cooldown: cooldownUpgrade(4, CASTER_COOLDOWN_COST) },
+    upgrades: { cooldown: cooldownUpgrade(4, TRIANGULAR_COST) },
   },
   focus: {
     name: "Focus",
@@ -281,7 +281,7 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     maxPerPlan: 1,
     // Down to 0, the one ability allowed below 1: it does nothing on its own
     // and costs the caster's action (design.md, Focus).
-    upgrades: { cooldown: { step: "−1", cost: CASTER_COOLDOWN_COST, maxUpgrades: 3 } },
+    upgrades: { cooldown: { step: "−1", cost: TRIANGULAR_COST, maxUpgrades: 3 } },
   },
   healingTouch: {
     name: "Healing touch",
