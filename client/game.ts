@@ -190,7 +190,6 @@ import {
   ABILITIES,
   abilitiesLine,
   abilityProblem,
-  anyMonsterAwake,
   AREA_ABILITIES,
   CREATED_WALL_LENGTH,
   type AbilityId,
@@ -226,7 +225,7 @@ import {
 } from "../shared/rules/game-state.ts";
 import { areNeighbours, distance, hexEquals, hexKey, neighbours, type Hex } from "../shared/rules/hex.ts";
 import { canHit } from "../shared/rules/monsters.ts";
-import { previewCycle, type Preview } from "../shared/rules/preview.ts";
+import { previewCycle, recallFindsMonsterAwake, type Preview } from "../shared/rules/preview.ts";
 import {
   COMMON_STAT_IDS,
   MONSTER_TYPES,
@@ -712,10 +711,21 @@ export class GameScreen {
     }
     // A cleave swings from where the plan places the character: it has to
     // be on the map by then, as the server checks too. So must a taunt, a recall,
-    // and only while a monster is awake (design.md, Recall), a focus and a group heal.
+    // a focus and a group heal.
     const planned = stateAfterPlan(latest, character.id, this.basePlan());
     if (planned.characters.find((c) => c.id === character.id)!.position === null) return "Not on the map yet";
-    return ability === "recall" && !anyMonsterAwake(latest) ? "No monsters awake" : undefined;
+    if (ability !== "recall") return undefined;
+    // A recall also needs a monster awake when it fires: going by the
+    // preview of everyone's plans, as the server checks (design.md, Recall).
+    const plan = [...this.basePlan(), { type: "recall" } as const];
+    const order = this.nextTurns.map((t) => t.characterId);
+    try {
+      return recallFindsMonsterAwake(latest, order, this.plans, character.id, plan) ? undefined : "No monsters awake";
+    } catch (error) {
+      // As with the preview: rather leave the entry open and let the server decide.
+      console.warn("Couldn't work out whether a monster will be awake.", error);
+      return undefined;
+    }
   }
 
   /** What tapping each hex would add to the selected character's plan, by hex key. */

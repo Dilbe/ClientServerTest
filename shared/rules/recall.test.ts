@@ -6,7 +6,7 @@ import type { DungeonMap } from "./dungeon-map.ts";
 import { applyEvents } from "./events.ts";
 import type { CharacterId, GameState } from "./game-state.ts";
 import { fromOffset, hex, rectangle, type Hex } from "./hex.ts";
-import { previewCycle } from "./preview.ts";
+import { previewCycle, recallFindsMonsterAwake } from "./preview.ts";
 import { followUpPlan, newGameState, resolveTurn, type Plan, type PlannedAction } from "./turn.ts";
 import { abilityUpgradeCost, nextAbilityUpgradeCost, type Upgrade } from "./upgrades.ts";
 
@@ -95,14 +95,84 @@ test("a fireball earlier in the same plan uses the charge a recall then gives ba
 
 test("a recall needs a monster awake, when it is planned and when it is carried out", () => {
   const asleep = noneAwake(game({ charges: { fireball: 0 } }));
-  assert.equal(planAbilityProblem(asleep, C, [recall]), "Recall can't be planned: no monsters awake.");
-  assert.equal(planAbilityProblem(game({ charges: { fireball: 0 } }), C, [recall]), undefined);
+  assert.equal(planAbilityProblem(asleep, C, [recall]), undefined, "left to the preview");
+  assert.equal(awakeForRecall(asleep, [C], new Map(), [recall]), false);
+  assert.equal(awakeForRecall(game({ charges: { fireball: 0 } }), [C], new Map(), [recall]), true);
   // Sent anyway: cancelled, without the cooldown.
   const { newState, events } = turn(asleep, recall);
   assert.deepEqual(events, [{ type: "planCancelled", characterId: C, action: 0, reason: "no monsters awake" }]);
   assert.deepEqual(newState.characters[0]!.cooldowns, {});
   // A dead monster isn't awake either.
-  assert.equal(planAbilityProblem(noneAwake(game(), true), C, [recall]), "Recall can't be planned: no monsters awake.");
+  assert.equal(awakeForRecall(noneAwake(game(), true), [C], new Map(), [recall]), false);
+});
+
+// Two rooms, with a door between them in column 5; the brute sleeps in the
+// right-hand room.
+const B = 2;
+const DOOR = fromOffset(5, 4);
+const ROOMS: DungeonMap = {
+  hexes: rectangle(9, 9).filter((h) => h.q !== DOOR.q || h.r === DOOR.r),
+  startHexes: [fromOffset(0, 0), fromOffset(0, 1)],
+  doors: [DOOR],
+  monsters: [{ type: "brute", position: fromOffset(7, 4) }],
+};
+const openDoor: PlannedAction = { type: "openDoor", door: DOOR };
+
+/** The caster with a fireball charge used, and B; B starts next to the door. The monsters never act. */
+function rooms(casterAt = fromOffset(2, 4), bAt = fromOffset(4, 4)): GameState {
+  const state = newGameState(
+    ROOMS,
+    [
+      { id: C, stats: { ...baseStats("caster"), actions: 2 }, abilities: abilitiesOf("caster", 6), classId: "caster" },
+      { id: B, stats: baseStats("adventurer"), abilities: [], classId: "adventurer" },
+    ],
+    [
+      { characterId: C, monsterIds: [] },
+      { characterId: B, monsterIds: [] },
+    ],
+  );
+  assert.ok(state.monsters[0]!.asleep);
+  const at = new Map([[C, casterAt], [B, bAt]]);
+  return {
+    ...state,
+    characters: state.characters.map((c) => ({
+      ...c,
+      position: at.get(c.id)!,
+      ...(c.id === C && { spellCharges: { ...c.spellCharges, fireball: 2 } }),
+    })),
+  };
+}
+
+function awakeForRecall(state: GameState, order: CharacterId[], plans: Map<CharacterId, Plan>, plan: Plan): boolean {
+  return recallFindsMonsterAwake(state, order, plans, C, plan);
+}
+
+test("a recall can be planned when another character opens a door to a sleeping room before it", () => {
+  const state = rooms();
+  const others = new Map<CharacterId, Plan>([[B, [openDoor]]]);
+  assert.equal(awakeForRecall(state, [B, C], others, [recall]), true);
+  // Not when the door is only opened after the caster's turn, or not at all.
+  assert.equal(awakeForRecall(state, [C, B], others, [recall]), false);
+  assert.equal(awakeForRecall(state, [B, C], new Map(), [recall]), false);
+});
+
+test("a recall can be planned after the caster opens a door earlier in the same plan", () => {
+  const state = rooms(fromOffset(4, 4), fromOffset(2, 4));
+  assert.equal(awakeForRecall(state, [C], new Map(), [openDoor, recall]), true);
+  assert.equal(awakeForRecall(state, [C], new Map(), [recall]), false);
+  const { newState, events } = turn(state, openDoor, recall);
+  assert.ok(events.some((e) => e.type === "chargesRecalled"));
+  assert.equal(newState.characters.find((c) => c.id === C)!.cooldowns.recall, 4);
+});
+
+test("a recall planned on another character's door is cancelled, without the cooldown, when that plan changes", () => {
+  const state = rooms();
+  assert.equal(awakeForRecall(state, [B, C], new Map([[B, [openDoor]]]), [recall]), true);
+  // B changes its plan: its turn opens no door, and the recall finds no monster awake.
+  const afterB = resolveTurn(state, B, new Map([[C, [recall]]])).newState;
+  const { newState, events } = turn(afterB, recall);
+  assert.deepEqual(events, [{ type: "planCancelled", characterId: C, action: 0, reason: "no monsters awake" }]);
+  assert.deepEqual(newState.characters.find((c) => c.id === C)!.cooldowns, {});
 });
 
 test("a fireball that kills the last awake monster cancels the recall after it", () => {

@@ -740,3 +740,23 @@ test("a game that is over can't change its turn duration (issue #372)", () => {
   assert.notEqual(games.snapshot("g", ann.accountId)!.result, null);
   assert.match(games.changeTurnDuration("g", ann.accountId, "slow")!, /over/);
 });
+
+test("a recall is refused unless the plans have a monster awake when it fires (design.md, Recall)", () => {
+  // Two rooms, a door between them in column 5; the brute sleeps in the right-hand one.
+  const door = fromOffset(5, 4);
+  const map = {
+    hexes: rectangle(9, 9).filter((h) => h.q !== door.q || h.r === door.r),
+    startHexes: [fromOffset(4, 4), fromOffset(2, 4)],
+    doors: [door],
+    monsters: [{ type: "brute" as const, position: fromOffset(7, 4) }],
+  };
+  const caster = { ...ann, class: "caster" as const, rank: 6, stats: baseStats("caster"), abilities: abilitiesOf("caster", 6) };
+  // Ben is character 1 and acts first, at 10 s; Ann, the caster, is character 2, at 15 s.
+  const games = new GameManager({ cycleMs: CYCLE, onTurn: () => {} });
+  games.start("g", [ben, caster], { ...FIRST_DUNGEON, map });
+  const recall: Plan = [{ type: "place", hex: fromOffset(2, 4) }, { type: "recall" }];
+  assert.equal(games.setPlan("g", ann.accountId, 2, recall), "Recall can't be planned: no monsters awake.");
+  // Ben's plan opens the door before Ann's turn: now the recall can be planned.
+  assert.equal(games.setPlan("g", ben.accountId, 1, [{ type: "place", hex: fromOffset(4, 4) }, { type: "openDoor", door }]), undefined);
+  assert.equal(games.setPlan("g", ann.accountId, 2, recall), undefined);
+});

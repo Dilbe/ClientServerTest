@@ -754,9 +754,11 @@ export function abilityProblem(character: CharacterState, ability: AbilityId, pl
  * when the turn fires (design.md, Leap). A fireball needs its hex 0 to 4 hexes
  * away; the line of sight and the monsters in the area are checked when it
  * is carried out (design.md, Fireball). So does a meteor, up to 6 hexes away
- * (design.md, Meteor). A recall needs a monster awake now;
- * whether one still is, and whether a charge was used, is checked again
- * when it is carried out (design.md, Recall). A focus only needs the caster
+ * (design.md, Meteor). A recall only needs the caster on the map here:
+ * whether a monster will be awake when it fires depends on everyone's plans,
+ * which the server checks with the preview (`recallFindsMonsterAwake`); both
+ * that and whether a charge was used are checked again when it is carried
+ * out (design.md, Recall). A focus only needs the caster
  * on the map; whether a cooldown is running is checked when it is carried
  * out: an ability earlier in the plan may start one (design.md, Focus). A frost wave needs its hex
  * next to the character: that hex picks the direction (design.md, Frost wave),
@@ -816,9 +818,6 @@ export function planAbilityProblem(state: GameState, characterId: CharacterId, p
       const planned = stateAfterPlan(state, characterId, before);
       const position = planned.characters.find((c) => c.id === characterId)!.position;
       if (position === null) problem = "The character isn't on the map yet";
-      else if (action.type === "recall") {
-        if (!anyMonsterAwake(state)) problem = "No monsters awake";
-      }
       else if (action.type === "pinningShot" || action.type === "volley") {
         // The same range as a shot, from where the plan places the ranger (design.md, Pinning shot and Volley).
         const range = attackRange(character);
