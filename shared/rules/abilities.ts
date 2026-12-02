@@ -454,10 +454,12 @@ export function anyMonsterAwake(state: GameState): boolean {
 
 /**
  * The abilities on cooldown right now, other than focus itself: what a focus
- * takes 1 turn off (design.md, Focus).
+ * takes 1 turn off (design.md, Focus). `waiting` holds the abilities that
+ * were on cooldown at the start of the turn: they still wait in this turn,
+ * even when the countdown at its start took them to 0.
  */
-export function abilitiesOnCooldown(character: CharacterState): AbilityId[] {
-  return character.abilities.filter((a) => a !== "focus" && (character.cooldowns[a] ?? 0) > 0);
+export function abilitiesOnCooldown(character: CharacterState, waiting: ReadonlySet<AbilityId> = new Set()): AbilityId[] {
+  return character.abilities.filter((a) => a !== "focus" && ((character.cooldowns[a] ?? 0) > 0 || waiting.has(a)));
 }
 
 /** The abilities that hit every monster in an area at once (design.md, Cleave and Spells). */
@@ -712,9 +714,26 @@ export function abilityProblem(character: CharacterState, ability: AbilityId, pl
   // On cooldown: the number of the character's own turns left to wait. It is
   // ready on the turn after them, so "Ready in 1 turn" means not on its next
   // turn but on the one after (design.md, The details card).
-  const turns = character.cooldowns[ability] ?? 0;
-  if (turns > 0) return `Ready in ${turns} ${turns === 1 ? "turn" : "turns"}`;
-  if (plan.filter((a) => abilityOfAction(a) === ability).length >= maxPerPlan) return "Already planned";
+  //
+  // The plan so far can change that: a use of the ability starts its
+  // cooldown, and a focus takes 1 turn off. When a focus takes the wait to 0,
+  // the ability can be used later in the plan, also once more if the plan
+  // used it already (issue #447). Whether the focus really goes through is
+  // checked when the turn fires; the preview shows it.
+  let turns = character.cooldowns[ability] ?? 0;
+  let uses = 0;
+  for (const planned of plan) {
+    const used = abilityOfAction(planned);
+    if (used === ability) {
+      uses++;
+      turns = abilityCooldown(ability, character.abilityUpgrades);
+    } else if (used === "focus" && turns > 0) {
+      turns--;
+      if (turns === 0) uses = 0;
+    }
+  }
+  if (turns > 0) return uses > 0 ? "Already planned" : `Ready in ${turns} ${turns === 1 ? "turn" : "turns"}`;
+  if (uses >= maxPerPlan) return "Already planned";
   return undefined;
 }
 

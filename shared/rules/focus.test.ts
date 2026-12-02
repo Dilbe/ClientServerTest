@@ -111,10 +111,82 @@ test("a focus also shortens a cooldown started earlier in the same plan", () => 
   assert.deepEqual(cooldowns(newState), { teleport: 3, focus: 3 });
 });
 
-test("a focus doesn't make a spell usable in the same turn", () => {
-  // Recall has 1 turn left at the start: it counts down to 0, but isn't ready in this turn.
-  const { events } = turn(game({ actions: 2, cooldowns: { recall: 1, teleport: 3 } }), focus, recall);
+test("a focus readies a spell that was ready in 1 turn, in the same turn (issue #447)", () => {
+  // Teleport has 1 turn left at the start: the countdown takes it to 0, but on
+  // its own it would still wait in this turn. The focus readies it.
+  const state = game({ actions: 2, cooldowns: { teleport: 1 } });
+  assert.equal(planAbilityProblem(state, C, [focus, teleport]), undefined);
+  const { newState, events } = turn(state, focus, teleport);
+  assert.equal(events.some((e) => e.type === "planCancelled"), false);
+  assert.ok(events.some((e) => e.type === "cooldownsShortened" && e.abilities.join() === "teleport"));
+  assert.deepEqual(newState.characters[0]!.position, hex(CENTRE.q + 2, CENTRE.r));
+  assert.deepEqual(cooldowns(newState), { teleport: 4, focus: 3 });
+});
+
+test("without a focus, a spell that was ready in 1 turn still waits in this turn", () => {
+  const state = game({ actions: 2, cooldowns: { teleport: 1 } });
+  assert.equal(planAbilityProblem(state, C, [teleport]), "Teleport can't be planned: ready in 1 turn.");
+  const { events } = turn(state, teleport);
   assert.ok(events.some((e) => e.type === "planCancelled" && e.reason === "not ready"));
+});
+
+test("a focus doesn't ready a spell that was ready in 2 turns", () => {
+  const state = game({ actions: 2, cooldowns: { teleport: 2 } });
+  assert.equal(planAbilityProblem(state, C, [focus, teleport]), "Teleport can't be planned: ready in 1 turn.");
+  const { newState, events } = turn(state, focus, teleport);
+  assert.ok(events.some((e) => e.type === "planCancelled" && e.action === 1 && e.reason === "not ready"));
+  // 2 → 1 by the countdown, → 0 by the focus: ready on the next turn.
+  assert.deepEqual(cooldowns(newState), { teleport: 0, focus: 3 });
+  assert.equal(planAbilityProblem(newState, C, [teleport]), undefined);
+});
+
+test("an action before the focus doesn't benefit from it", () => {
+  const state = game({ actions: 2, cooldowns: { teleport: 1 } });
+  assert.equal(planAbilityProblem(state, C, [teleport, focus]), "Teleport can't be planned: ready in 1 turn.");
+  const { events } = turn(state, teleport, focus);
+  assert.ok(events.some((e) => e.type === "planCancelled" && e.action === 0 && e.reason === "not ready"));
+});
+
+/** A teleport back to the middle of the room, after `teleport`. */
+const teleportBack: PlannedAction = { type: "teleport", target: CENTRE };
+
+test("with a cooldown of 1, teleport, focus, teleport uses the spell twice (issue #447)", () => {
+  const state = game({ actions: 3, abilityUpgrades: { teleport: { cooldown: 3 } } });
+  assert.equal(planAbilityProblem(state, C, [teleport, teleport]), "Teleport can't be planned: already planned.");
+  assert.equal(planAbilityProblem(state, C, [teleport, focus, teleportBack]), undefined);
+  const { newState, events } = turn(state, teleport, focus, teleportBack);
+  assert.equal(events.some((e) => e.type === "planCancelled"), false);
+  assert.equal(events.filter((e) => e.type === "cooldownStarted" && e.ability === "teleport").length, 2);
+  assert.deepEqual(newState.characters[0]!.position, CENTRE);
+  assert.deepEqual(cooldowns(newState), { teleport: 1, focus: 3 });
+});
+
+test("with a cooldown of 2, the teleport after the focus is refused", () => {
+  const state = game({ actions: 3, abilityUpgrades: { teleport: { cooldown: 2 } } });
+  assert.equal(
+    planAbilityProblem(state, C, [teleport, focus, teleportBack]),
+    "Teleport can't be planned: already planned.",
+  );
+  const { newState, events } = turn(state, teleport, focus, teleportBack);
+  assert.ok(events.some((e) => e.type === "planCancelled" && e.action === 2 && e.reason === "not ready"));
+  assert.deepEqual(cooldowns(newState), { teleport: 1, focus: 3 });
+});
+
+test("after a cancelled focus, a spell used earlier in the plan can't be used again", () => {
+  // Focus is on cooldown itself, so it is cancelled and readies nothing.
+  const state = game({ actions: 3, cooldowns: { focus: 2 }, abilityUpgrades: { teleport: { cooldown: 3 } } });
+  const { events } = turn(state, teleport, focus, teleportBack);
+  const cancelled = events.filter((e) => e.type === "planCancelled").map((e) => e.type === "planCancelled" && e.action);
+  assert.deepEqual(cancelled, [1, 2]);
+});
+
+test("a focus still doesn't let a spell without a cooldown be used twice", () => {
+  const fireball: PlannedAction = { type: "fireball", target: up(2) };
+  const state = game({ actions: 3, cooldowns: { recall: 4 } });
+  assert.equal(
+    planAbilityProblem(state, C, [fireball, focus, fireball]),
+    "Fireball can't be planned: already planned.",
+  );
 });
 
 test("one focus per plan, and none while it is on cooldown", () => {
