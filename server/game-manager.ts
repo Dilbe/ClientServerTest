@@ -177,6 +177,7 @@ import { createTrack } from "../shared/rules/track.ts";
 import type { Stats } from "../shared/rules/stats.ts";
 import { planAbilityProblem, type AbilityId, type AbilityUpgradeCounts } from "../shared/rules/abilities.ts";
 import { planMoveProblem } from "../shared/rules/movement.ts";
+import { recallFindsMonsterAwake } from "../shared/rules/preview.ts";
 import { planShotProblem } from "../shared/rules/shot.ts";
 import { levelInGame } from "../shared/rules/advancement.ts";
 import type { ClassId } from "../shared/rules/classes.ts";
@@ -681,6 +682,18 @@ export class GameManager {
     // plan up, so a plan that passes now is still fine when the turn fires.
     const abilityProblem = plan === null ? undefined : planAbilityProblem(game.state, characterId, plan);
     if (abilityProblem !== undefined) return abilityProblem;
+    // A recall needs a monster awake when it fires (design.md, Recall). The
+    // plans of the others may wake one first, so this goes by the preview of
+    // everyone's plans, in the server's own turn order: nothing in it comes
+    // from the client but the plan itself. Unlike a cooldown, this can
+    // change when another plan changes; the rules then cancel the recall.
+    if (
+      plan !== null &&
+      plan.some((a) => a.type === "recall") &&
+      !recallFindsMonsterAwake(game.state, upcoming(game).map((t) => t.characterId), game.plans, characterId, plan)
+    ) {
+      return "Recall can't be planned: no monsters awake.";
+    }
     // So are moves: a path of at most the character's movement has to exist
     // over the map (design.md, Moving more than 1 hex).
     const moveProblem = plan === null ? undefined : planMoveProblem(game.state, characterId, plan);

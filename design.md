@@ -2231,11 +2231,17 @@ and stay at higher ranks, and **a plan holds at most one of each**.
   and isn't on guard (see [Guards and alert range](#guards-and-alert-range)).
   So it can't be used to fill up the charges in a cleared room before
   opening the next door.
-  - **Planning**: with no monster awake, the entry is greyed out with "No
-    monsters awake".
+  - **Planning**: what counts is whether a monster will be awake **when
+    the recall fires**, going by everyone's current plans (the same
+    preview that shows what will happen). So a recall can be planned when
+    another character opens a door to a sleeping room before the caster's
+    turn, or when the caster opens one earlier in the same plan. When the
+    plans say no monster will be awake by then, the entry is greyed out
+    with "No monsters awake", and the server refuses such a plan.
   - **When it is carried out**: if no monster is awake by then, for example
-    because a fireball earlier in the plan killed the last one, it is
-    cancelled.
+    because a fireball earlier in the plan killed the last one, or another
+    player changed the plan that would have opened the door, it is
+    cancelled, and its cooldown doesn't start.
 - It is also **cancelled when no charge has been used** when it is carried
   out. The planner can't always know: a fireball earlier in the same plan
   may use one.

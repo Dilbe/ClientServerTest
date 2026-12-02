@@ -20,7 +20,7 @@ import { applyEvent, type GameEvent } from "./events.ts";
 import type { CharacterId, GameState, MonsterId } from "./game-state.ts";
 import type { Hex } from "./hex.ts";
 import { decideMonsterAction } from "./monsters.ts";
-import { gameResult, resolveTurn, type Plans } from "./turn.ts";
+import { gameResult, resolveTurn, type Plan, type Plans } from "./turn.ts";
 
 /** One previewed turn: the character whose turn fires, and what happens in it. */
 export interface PreviewTurn {
@@ -220,4 +220,28 @@ function monsterStep(before: GameState, event: GameEvent): { id: MonsterId; step
     };
   }
   return undefined;
+}
+
+/**
+ * Whether a recall in `plan` would find a monster awake when it is carried
+ * out, going by everyone's plans (design.md, Recall): the preview runs the
+ * cycle with `plan` as the character's plan, and the recall only counts as
+ * planned in vain when the preview cancels it for "no monsters awake". So a
+ * door another character opens before the caster's turn, or the caster
+ * itself earlier in the plan, counts. Plans may still change before the turn
+ * fires; then the rules cancel the recall, without its cooldown.
+ */
+export function recallFindsMonsterAwake(
+  state: GameState,
+  turnOrder: readonly CharacterId[],
+  plans: Plans,
+  characterId: CharacterId,
+  plan: Plan,
+): boolean {
+  const withPlan = new Map(plans);
+  withPlan.set(characterId, plan);
+  const { cancellations } = previewCycle(state, turnOrder, withPlan);
+  return !cancellations.some(
+    (c) => c.characterId === characterId && plan[c.action]?.type === "recall" && c.reason === "no monsters awake",
+  );
 }
