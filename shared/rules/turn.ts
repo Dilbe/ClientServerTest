@@ -358,7 +358,9 @@ export function resolveTurn(
   const plan = plans.get(characterId) ?? [];
   // Every own turn counts down the cooldowns, also when the character isn't
   // on the map (design.md, Heavy strike). An ability that was on cooldown at
-  // the start of the turn can't be used in it.
+  // the start of the turn can't be used in it, unless a focus readies it
+  // (design.md, Focus): `waiting` holds those abilities, before the countdown.
+  const waiting = new Set(character.abilities.filter((a) => (character.cooldowns[a] ?? 0) > 0));
   if (Object.values(character.cooldowns).some((turns) => turns > 0)) emit({ type: "cooldownsAdvanced", characterId });
   // A protect lasts until the start of the protector's next turn (design.md, Protect).
   const protectedAlly = state.characters.find((c) => c.protectedBy === characterId);
@@ -410,7 +412,7 @@ export function resolveTurn(
     // character is on the map already.
     if (action?.type !== "place") used++;
     const position = current.characters.find((c) => c.id === characterId)!.position!;
-    if (action) carryOutAction(current, state, characterId, position, action, index, emit);
+    if (action) carryOutAction(current, waiting, characterId, position, action, index, emit);
     actionEnds.push(events.length);
   }
 
@@ -540,11 +542,12 @@ function placementProblem(state: GameState, h: Hex): CancelReason | null {
 
 /**
  * One action of a character that is on the map. `state` is the state now;
- * `turnStart` the state at the start of the turn, for the cooldowns.
+ * `waiting` the abilities that were on cooldown at the start of the turn and
+ * that no focus has readied since (see `abilityNotReady`).
  */
 function carryOutAction(
   state: GameState,
-  turnStart: GameState,
+  waiting: Set<AbilityId>,
   characterId: CharacterId,
   position: Hex,
   action: PlannedAction,
@@ -583,7 +586,7 @@ function carryOutAction(
     case "attack":
     case "heavyStrike": {
       const ability = action.type === "heavyStrike" ? action.type : undefined;
-      const notReady = ability && abilityNotReady(state, turnStart, characterId, ability);
+      const notReady = ability && abilityNotReady(state, waiting, characterId, ability);
       if (notReady) return cancel(notReady);
       const character = state.characters.find((c) => c.id === characterId)!;
       // A ranger's attack is a shot (design.md, Ranged attacks for
@@ -602,7 +605,7 @@ function carryOutAction(
     }
 
     case "pinningShot": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "pinningShot");
+      const notReady = abilityNotReady(state, waiting, characterId, "pinningShot");
       if (notReady) return cancel(notReady);
       // Cancelled like a normal shot, without starting the cooldown (design.md, Pinning shot).
       const character = state.characters.find((c) => c.id === characterId)!;
@@ -617,7 +620,7 @@ function carryOutAction(
     }
 
     case "piercingShot": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "piercingShot");
+      const notReady = abilityNotReady(state, waiting, characterId, "piercingShot");
       if (notReady) return cancel(notReady);
       const character = state.characters.find((c) => c.id === characterId)!;
       const length = piercingShotLength(character.abilityUpgrades);
@@ -630,7 +633,7 @@ function carryOutAction(
     }
 
     case "charge": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "charge");
+      const notReady = abilityNotReady(state, waiting, characterId, "charge");
       if (notReady) return cancel(notReady);
       // All or nothing (design.md, Charge): a charge that can't reach its
       // monster isn't carried out at all, so its cooldown doesn't start.
@@ -647,7 +650,7 @@ function carryOutAction(
     }
 
     case "cleave": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "cleave");
+      const notReady = abilityNotReady(state, waiting, characterId, "cleave");
       if (notReady) return cancel(notReady);
       // Every monster next to the character now (design.md, Cleave). With
       // none, it isn't carried out at all, so its cooldown doesn't start.
@@ -658,7 +661,7 @@ function carryOutAction(
     }
 
     case "stun": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "stun");
+      const notReady = abilityNotReady(state, waiting, characterId, "stun");
       if (notReady) return cancel(notReady);
       // A cancelled stun wasn't carried out, so its cooldown doesn't start.
       if (!areNeighbours(position, action.target)) return cancel("not a neighbour");
@@ -675,7 +678,7 @@ function carryOutAction(
     }
 
     case "taunt": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "taunt");
+      const notReady = abilityNotReady(state, waiting, characterId, "taunt");
       if (notReady) return cancel(notReady);
       // Every living monster within range that the character can see now
       // (design.md, Taunt). Only walls, pillars, closed doors and created
@@ -695,7 +698,7 @@ function carryOutAction(
     }
 
     case "leap": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "leap");
+      const notReady = abilityNotReady(state, waiting, characterId, "leap");
       if (notReady) return cancel(notReady);
       // All or nothing (design.md, Leap): a leap that can't land isn't
       // carried out at all, so its cooldown doesn't start.
@@ -708,7 +711,7 @@ function carryOutAction(
     }
 
     case "fireball": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "fireball");
+      const notReady = abilityNotReady(state, waiting, characterId, "fireball");
       if (notReady) return cancel(notReady);
       // A cancelled fireball wasn't cast, so it uses no charge (design.md, Fireball).
       const character = state.characters.find((c) => c.id === characterId)!;
@@ -721,7 +724,7 @@ function carryOutAction(
     }
 
     case "volley": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "volley");
+      const notReady = abilityNotReady(state, waiting, characterId, "volley");
       if (notReady) return cancel(notReady);
       // A cancelled volley doesn't start the cooldown (design.md, Volley).
       const character = state.characters.find((c) => c.id === characterId)!;
@@ -733,7 +736,7 @@ function carryOutAction(
     }
 
     case "teleport": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "teleport");
+      const notReady = abilityNotReady(state, waiting, characterId, "teleport");
       if (notReady) return cancel(notReady);
       // All or nothing (design.md, Teleport): a teleport to a taken hex
       // isn't carried out at all, so its cooldown doesn't start.
@@ -744,7 +747,7 @@ function carryOutAction(
     }
 
     case "meteor": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "meteor");
+      const notReady = abilityNotReady(state, waiting, characterId, "meteor");
       if (notReady) return cancel(notReady);
       // A cancelled meteor wasn't cast, so it uses no charge (design.md, Meteor).
       const problem = meteorProblem(state, position, action.target);
@@ -755,7 +758,7 @@ function carryOutAction(
     }
 
     case "trap": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "trap");
+      const notReady = abilityNotReady(state, waiting, characterId, "trap");
       if (notReady) return cancel(notReady);
       // Only on a free hex next to the ranger; a cancelled trap doesn't start
       // the cooldown (design.md, Trap).
@@ -771,7 +774,7 @@ function carryOutAction(
     }
 
     case "createWall": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "createWall");
+      const notReady = abilityNotReady(state, waiting, characterId, "createWall");
       if (notReady) return cancel(notReady);
       if (!areNeighbours(position, action.target)) return cancel("not a neighbour");
       // Only on free hexes: someone standing there leaves a gap (design.md, Create wall).
@@ -783,7 +786,7 @@ function carryOutAction(
     }
 
     case "frostWave": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "frostWave");
+      const notReady = abilityNotReady(state, waiting, characterId, "frostWave");
       if (notReady) return cancel(notReady);
       if (!areNeighbours(position, action.target)) return cancel("not a neighbour");
       const character = state.characters.find((c) => c.id === characterId)!;
@@ -800,7 +803,7 @@ function carryOutAction(
     }
 
     case "recall": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "recall");
+      const notReady = abilityNotReady(state, waiting, characterId, "recall");
       if (notReady) return cancel(notReady);
       // A cancelled recall doesn't start its cooldown (design.md, Recall).
       if (!anyMonsterAwake(state)) return cancel("no monsters awake");
@@ -812,18 +815,23 @@ function carryOutAction(
     }
 
     case "focus": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "focus");
+      const notReady = abilityNotReady(state, waiting, characterId, "focus");
       if (notReady) return cancel(notReady);
       // It shortens the cooldowns running now, also one started earlier in
       // this turn. A cancelled focus doesn't start its cooldown (design.md, Focus).
-      const abilities = abilitiesOnCooldown(state.characters.find((c) => c.id === characterId)!);
+      // A spell whose wait it takes to 0 can be used later in this turn, also
+      // one used earlier in it (issue #447): a cooldown that is at 0 now but
+      // was running at the start of the turn only blocked this turn.
+      const character = state.characters.find((c) => c.id === characterId)!;
+      const abilities = abilitiesOnCooldown(character, waiting);
       if (abilities.length === 0) return cancel("nothing on cooldown");
+      for (const ability of abilities) if ((character.cooldowns[ability] ?? 0) === 0) waiting.delete(ability);
       emit({ type: "cooldownsShortened", characterId, abilities });
       return abilityUsed(state, characterId, "focus", emit);
     }
 
     case "healingTouch": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "healingTouch");
+      const notReady = abilityNotReady(state, waiting, characterId, "healingTouch");
       if (notReady) return cancel(notReady);
       // A cancelled heal doesn't start the cooldown (design.md, The healer).
       const target = healTarget(state, characterId, position, action.target);
@@ -837,7 +845,7 @@ function carryOutAction(
     }
 
     case "revive": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "revive");
+      const notReady = abilityNotReady(state, waiting, characterId, "revive");
       if (notReady) return cancel(notReady);
       // A cancelled revive uses no charge (design.md, Revive).
       if (!areNeighbours(position, action.hex)) return cancel("not a neighbour");
@@ -853,7 +861,7 @@ function carryOutAction(
     }
 
     case "groupHeal": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "groupHeal");
+      const notReady = abilityNotReady(state, waiting, characterId, "groupHeal");
       if (notReady) return cancel(notReady);
       // Every living character on the map that is hurt; with none it is
       // cancelled, without starting the cooldown (design.md, Group heal).
@@ -867,7 +875,7 @@ function carryOutAction(
     }
 
     case "ward": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "ward");
+      const notReady = abilityNotReady(state, waiting, characterId, "ward");
       if (notReady) return cancel(notReady);
       // Not cancelled at full hit points: a shield is useful on anyone (design.md, Ward).
       const target = healTarget(state, characterId, position, action.target);
@@ -878,7 +886,7 @@ function carryOutAction(
     }
 
     case "renew": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "renew");
+      const notReady = abilityNotReady(state, waiting, characterId, "renew");
       if (notReady) return cancel(notReady);
       // Not cancelled at full hit points: it can be cast before the fight (design.md, Renew).
       const target = healTarget(state, characterId, position, action.target);
@@ -890,7 +898,7 @@ function carryOutAction(
     }
 
     case "protect": {
-      const notReady = abilityNotReady(state, turnStart, characterId, "protect");
+      const notReady = abilityNotReady(state, waiting, characterId, "protect");
       if (notReady) return cancel(notReady);
       // A cancelled protect wasn't carried out, so its cooldown doesn't start.
       if (!areNeighbours(position, action.target)) return cancel("not a neighbour");
@@ -916,21 +924,22 @@ function carryOutAction(
 
 /**
  * Why a character can't use an ability now, or `undefined` when it can: it
- * doesn't have it, it is a spell without charges left, or it was on
- * cooldown at the start of the turn (`turnStart`), or it was already used in
- * this turn (`state`).
+ * doesn't have it, it is a spell without charges left, it was on cooldown at
+ * the start of the turn and no focus has readied it since (`waiting`), or it
+ * was used earlier in this turn and its cooldown is still running (`state`).
+ * A focus can take that cooldown back to 0, and then the ability can be used
+ * again (issue #447).
  */
 function abilityNotReady(
   state: GameState,
-  turnStart: GameState,
+  waiting: ReadonlySet<AbilityId>,
   characterId: CharacterId,
   ability: AbilityId,
 ): CancelReason | undefined {
   const character = state.characters.find((c) => c.id === characterId)!;
   if (!character.abilities.includes(ability)) return "no ability";
   if (ABILITIES[ability].charges !== undefined && chargesLeft(character, ability) === 0) return "no charges";
-  const atStart = turnStart.characters.find((c) => c.id === characterId)!;
-  if ((atStart.cooldowns[ability] ?? 0) > 0 || (character.cooldowns[ability] ?? 0) > 0) return "not ready";
+  if (waiting.has(ability) || (character.cooldowns[ability] ?? 0) > 0) return "not ready";
   return undefined;
 }
 

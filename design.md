@@ -2263,10 +2263,26 @@ Added in issue #436, so every caster rank has it.
 - It shortens the cooldowns **running when it is carried out**, also one
   started earlier in the same plan, for example a teleport followed by a
   focus, with an action upgrade.
-- **It never makes a spell usable in the same turn**: a spell that was on
-  cooldown at the start of the turn can't be used in it (see
-  [Heavy strike](#heavy-strike)), focus or not. It shortens the wait for
-  the turns after.
+- **A spell it readies can be used in the same turn** (issue #447). A
+  spell that shows "Ready in 1 turn" would wait one more turn; a focus
+  takes that turn off, so the spell can be used **later in the same plan**,
+  for example a focus followed by a teleport, with an action upgrade. A
+  spell that shows "Ready in 2 turns" or more still waits in this turn,
+  with 1 turn less to wait after it.
+- **A spell can be used twice in one plan if its cooldown is low enough.**
+  Normally a spell is used at most once per plan. But if the caster uses a
+  spell and a focus later in the plan takes the cooldown that use started
+  back to 0, the spell can be used once more after the focus. Example:
+  teleport with its cooldown upgraded to 1, then focus, then teleport again,
+  with 3 actions. With a cooldown of 2 or more it can't: the focus only
+  takes it to 1. Spells without a cooldown (fireball, meteor) stay at once
+  per plan.
+  - A spell with charges still needs a charge left for each use.
+  - Only actions **after** the focus benefit. A **cancelled focus** readies
+    nothing, so the spell after it is cancelled as not ready.
+  - The action menu takes a focus earlier in the plan into account, and the
+    server accepts such a plan. Whether the focus really goes through shows
+    in the preview.
 - **1 action, cooldown 3**, no charges, no target.
 - **Cancelled** if no other spell is on cooldown when it is carried out. A
   cancelled focus doesn't start its cooldown. It can be planned anyway: a
@@ -2288,7 +2304,9 @@ Added in issue #436, so every caster rank has it.
 - **Watch in playtesting**: focus together with recall could let a caster
   cycle its strong spells quickly. A fully upgraded caster that focuses
   every turn halves the waiting time of its other spells, at the cost of its
-  whole action.
+  whole action. With 2 or more actions it can use a spell it readies in the
+  same turn, and with 3 actions and a cooldown upgraded to 1 it can use a
+  spell twice per turn: a double teleport or a double recall (issue #447).
 
 ##### Frost wave (rank 7)
 
