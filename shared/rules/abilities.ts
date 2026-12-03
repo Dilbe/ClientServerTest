@@ -117,8 +117,9 @@ export interface AbilityDefinition {
 
 /**
  * An ability with a cooldown can have it shortened by 1 turn per upgrade, down
- * to 1 turn: with a cooldown of 0 it could be used every turn, and would
- * replace the normal action. Focus is the one exception (design.md, Focus).
+ * to 1 turn: a balance choice, so the strong abilities can't be used every
+ * turn. Focus and healing touch are the exceptions, which go down to 0
+ * (design.md, Ability upgrades).
  */
 function cooldownUpgrade(cooldown: number, cost: CostFormula = powerCost(10, 2)): AbilityUpgradeDefinition {
   return { step: "−1", cost, maxUpgrades: cooldown - 1 };
@@ -279,8 +280,8 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
     description: "Takes 1 turn off the cooldown of each of the character's other abilities that is on cooldown.",
     cooldown: 3,
     maxPerPlan: 1,
-    // Down to 0, the one ability allowed below 1: it does nothing on its own
-    // and costs the caster's action (design.md, Focus).
+    // Down to 0, like healing touch: usable every turn, still once per plan
+    // (design.md, Focus).
     upgrades: { cooldown: { step: "−1", cost: TRIANGULAR_COST, maxUpgrades: 3 } },
   },
   healingTouch: {
@@ -290,7 +291,8 @@ export const ABILITIES: Record<AbilityId, AbilityDefinition> = {
       "Not carried out when the character is at its max hit points.",
     cooldown: 2,
     maxPerPlan: 1,
-    upgrades: { cooldown: cooldownUpgrade(2) },
+    // Down to 0, like focus: usable every turn, still once per plan (design.md, Healing touch).
+    upgrades: { cooldown: { step: "−1", cost: powerCost(10, 2), maxUpgrades: 2 } },
   },
   renew: {
     name: "Renew",

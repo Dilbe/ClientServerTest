@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { abilitiesOf, abilityStats, planAbilityProblem } from "./abilities.ts";
+import { abilitiesOf, abilityCooldown, abilityStats, planAbilityProblem, type AbilityUpgradeCounts } from "./abilities.ts";
 import { baseStats } from "./classes.ts";
 import type { DungeonMap } from "./dungeon-map.ts";
 import { applyEvents } from "./events.ts";
@@ -36,7 +36,9 @@ function game({
   bAt = up(3),
   monster = fromOffset(0, 8),
   monsterFollows,
+  abilityUpgrades = {},
 }: {
+  abilityUpgrades?: AbilityUpgradeCounts;
   rank?: number;
   actions?: number;
   hp?: Partial<Record<CharacterId, number>>;
@@ -49,7 +51,7 @@ function game({
   const state = newGameState(
     map,
     [
-      { id: H, stats: { ...baseStats("healer"), actions }, abilities: abilitiesOf("healer", rank), classId: "healer" },
+      { id: H, stats: { ...baseStats("healer"), actions }, abilities: abilitiesOf("healer", rank), classId: "healer", abilityUpgrades },
       { id: A, stats: baseStats("adventurer") },
       { id: B, stats: baseStats("adventurer") },
     ],
@@ -171,14 +173,32 @@ test("the server checks the rank, the cooldown, one per plan, and that the targe
   assert.equal(planAbilityProblem(state, A, [touch(H)]), "Healing touch can't be planned: needs a higher rank.");
 });
 
-test("healing touch's cooldown can be upgraded once, for 10 points, down to 1", () => {
+test("healing touch's cooldown can be upgraded twice, for 10 and 40 points, down to 0 (issue #453)", () => {
   assert.equal(abilityUpgradeCost("healingTouch", "cooldown", 1), 10);
+  assert.equal(abilityUpgradeCost("healingTouch", "cooldown", 2), 40);
   const once: Upgrade[] = [{ ability: "healingTouch", upgrade: "cooldown", paid: 10 }];
-  assert.equal(nextAbilityUpgradeCost(once, "healingTouch", "cooldown"), undefined);
+  assert.equal(nextAbilityUpgradeCost(once, "healingTouch", "cooldown"), 40);
+  const twice: Upgrade[] = [...once, { ability: "healingTouch", upgrade: "cooldown", paid: 40 }];
+  assert.equal(nextAbilityUpgradeCost(twice, "healingTouch", "cooldown"), undefined);
+  assert.deepEqual(
+    [0, 1, 2, 3].map((cooldown) => abilityCooldown("healingTouch", { healingTouch: { cooldown } })),
+    [2, 1, 0, 0],
+  );
   assert.equal(
     abilityStats("healingTouch", baseStats("healer"), { healingTouch: { cooldown: 1 } }).at(-1)!.value,
     "1 turn",
   );
+});
+
+test("with the cooldown at 0, the healer can heal on every turn, still once per plan (issue #453)", () => {
+  let state = game({ hp: { [A]: 1 }, actions: 2, abilityUpgrades: { healingTouch: { cooldown: 2 } } });
+  for (const expected of [4, 7, 10]) {
+    state = turn(state, H, touch(A)).newState;
+    assert.equal(hpOf(state, A), expected);
+  }
+  // Ready again right away, but still once per plan.
+  assert.equal(planAbilityProblem(state, H, [touch(A)]), undefined);
+  assert.equal(planAbilityProblem(state, H, [touch(A), touch(H)]), "Healing touch can't be planned: already planned.");
 });
 
 const plans = (entries: [CharacterId, Plan][]) => new Map<CharacterId, Plan>(entries);
