@@ -200,6 +200,7 @@ import { fireballArea, fireballMaxDistance, inFireballRange } from "../shared/ru
 import { inMeteorRange, METEOR_MAX_DISTANCE } from "../shared/rules/meteor.ts";
 import { frostWaveLength, lineFrom } from "../shared/rules/frost-wave.ts";
 import { inSameRoom, inTeleportRange, TELEPORT_MAX_DISTANCE } from "../shared/rules/teleport.ts";
+import { healCandidates } from "../shared/rules/heal.ts";
 import { positionAfter, stateAfterPlan } from "../shared/rules/planning.ts";
 import { rangeProblem, shoots, shotProblem } from "../shared/rules/shot.ts";
 import {
@@ -909,15 +910,25 @@ export class GameScreen {
     ability("focus", { type: "focus" }, hexEquals(position, h) ? undefined : `Only on ${ownHex}`);
     // So does a group heal (design.md, Group heal).
     ability("groupHeal", { type: "groupHeal" }, hexEquals(position, h) ? undefined : `Only on ${ownHex}`);
-    // A heal targets a character (design.md, The healer): the living
-    // character on a hex next to where the plan leaves the healer, or the
-    // healer itself on that hex.
-    const healTargetHere = hexEquals(position, h)
-      ? character
-      : latest.characters.find((c) => c.id !== character.id && c.hp > 0 && c.position !== null && hexEquals(c.position, h));
-    const healMisfit = hexEquals(position, h) || next ? (healTargetHere ? undefined : "No character here") : notNext;
+    // A heal targets a character (design.md, The healer): the healer itself
+    // on the hex the plan leaves it on, and on a hex next to that every
+    // living character that stands there now or that its own plan leaves
+    // there (issue #451). With more than one, an entry for each, by name.
+    const healTargets = healCandidates(latest, this.plans, character.id, position, h);
+    const healMisfit = hexEquals(position, h) || next ? (healTargets.length > 0 ? undefined : "No character here") : notNext;
     const heal = (type: "healingTouch" | "renew" | "ward") => {
-      ability(type, { type, target: healTargetHere?.id ?? character.id }, healMisfit);
+      if (!character.abilities.includes(type)) return;
+      if (healTargets.length <= 1) {
+        ability(type, { type, target: healTargets[0]?.id ?? character.id }, healMisfit);
+        return;
+      }
+      for (const target of healTargets) {
+        entries.push({
+          label: `${ABILITIES[type].name} ${this.characterName(target.id)}`,
+          action: { type, target: target.id },
+          problem: this.abilityProblem(type),
+        });
+      }
     };
     heal("healingTouch");
     heal("renew");
@@ -2119,7 +2130,11 @@ export class GameScreen {
           // green ring on the healer's own hex (design.md, The healer).
           if (!start) return;
           const number = numbered ? String(actionNo) : "";
-          const target = this.shown?.characters.find((c) => c.id === action.target)?.position;
+          // To where the target stands when the heal is carried out, as the
+          // preview of the latest plans says; a used plan's heal to where it stands now (issue #451).
+          const target =
+            (used ? undefined : preview?.positionsAtTurn.get(characterId)?.get(action.target)) ??
+            this.shown?.characters.find((c) => c.id === action.target)?.position;
           if (action.target === characterId || !target) {
             markers.push(ringMarker("heal", start, [], `${mine}${failing}`, number));
           } else {

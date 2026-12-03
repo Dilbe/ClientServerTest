@@ -108,6 +108,15 @@ export interface Preview {
   areaHits: Map<CharacterId, Partial<Record<AbilityId, AreaHit[]>>>;
   /** For every character whose planned heals go through: what each heals, in order. */
   heals: Map<CharacterId, PreviewHeal[]>;
+  /**
+   * For every character whose turn the preview reaches: where every
+   * character on the map stands when that turn fires. A heal follows its
+   * target, so the map draws it to where the target stands then, also when
+   * the heal is cancelled (design.md, The healer; issue #451). Only the
+   * character whose turn it is moves in its turn, so for the others this is
+   * also where they stand when its heals are carried out.
+   */
+  positionsAtTurn: Map<CharacterId, Map<CharacterId, Hex>>;
 }
 
 /**
@@ -122,6 +131,7 @@ export function previewCycle(state: GameState, turnOrder: readonly CharacterId[]
   const cancellations: PreviewCancellation[] = [];
   const areaHits = new Map<CharacterId, Partial<Record<AbilityId, AreaHit[]>>>();
   const heals = new Map<CharacterId, PreviewHeal[]>();
+  const positionsAtTurn = new Map<CharacterId, Map<CharacterId, Hex>>();
   /** The monsters whose next turn is known: their first event in the cycle decides. */
   const known = new Set<MonsterId>();
 
@@ -129,6 +139,10 @@ export function previewCycle(state: GameState, turnOrder: readonly CharacterId[]
   for (const characterId of turnOrder) {
     if (gameResult(current) !== null) break;
     if (!current.track.some((s) => s.characterId === characterId)) continue; // Died this cycle.
+    positionsAtTurn.set(
+      characterId,
+      new Map(current.characters.flatMap((c) => (c.position === null ? [] : [[c.id, c.position] as const]))),
+    );
     const { events } = resolveTurn(current, characterId, plans);
     turns.push({ characterId, events });
     /** The steps of the monsters whose next turn is this one. */
@@ -191,7 +205,7 @@ export function previewCycle(state: GameState, turnOrder: readonly CharacterId[]
       current = applyEvent(current, event);
     }
   }
-  return { turns, monsters, cancellations, areaHits, heals };
+  return { turns, monsters, cancellations, areaHits, heals, positionsAtTurn };
 }
 
 /** The monster step an event gives, if it is about a monster acting. */
