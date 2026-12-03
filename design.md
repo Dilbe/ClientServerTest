@@ -2548,10 +2548,20 @@ cooldown, the charges and at most one per plan, as for every ability.
 - **Planning**: the entries are in the [action menu](#the-action-menu) of
   the ally's hex, and of the hex the plan leaves the healer on for itself.
   The menu offers them on every hex next to the healer's planned position
-  that a living character stands on now.
-- **On the map** a planned heal is a green arrow to the ally's token, with a
-  plus at the tip; a heal on itself is a green ring on its own hex. The
-  preview shows the hit points after the heal.
+  that a living character stands on now, **or that a living character's
+  own plan leaves it on** (issue #451). Both plan the same heal on that
+  character, so it can be planned like every other ability, on where the
+  ally will be. When one hex fits more than one character (one stands
+  there now, another's plan ends there), the menu has an entry for each,
+  with the character's name.
+- **On the map** a planned heal is a green arrow, with a plus at the tip,
+  to **where the ally stands when the heal is carried out**, as the preview
+  of everyone's plans says: after the ally's own moves when its turn comes
+  first, else where it stands now. A heal on itself is a green ring on its
+  own hex. The arrow shows the heal as cancelled only when it really fails
+  then, for example when the ally's turn comes after the healer's and it
+  isn't next to the healer yet. The preview shows the hit points after the
+  heal.
 - Healing gives no XP: kills already give XP to everyone.
 - **Monsters notice**: they pick the character with the fewest hit points
   as a tie-break (see [Monsters](#monsters)), so a heal can change who they

@@ -6,6 +6,7 @@ import type { DungeonMap } from "./dungeon-map.ts";
 import { applyEvents } from "./events.ts";
 import type { CharacterId, GameState, MonsterId } from "./game-state.ts";
 import { fromOffset, hex, rectangle, type Hex } from "./hex.ts";
+import { healCandidates } from "./heal.ts";
 import { previewCycle } from "./preview.ts";
 import { createTrack } from "./track.ts";
 import { followUpPlan, newGameState, resolveTurn, type Plan, type PlannedAction } from "./turn.ts";
@@ -178,4 +179,49 @@ test("healing touch's cooldown can be upgraded once, for 10 points, down to 1", 
     abilityStats("healingTouch", baseStats("healer"), { healingTouch: { cooldown: 1 } }).at(-1)!.value,
     "1 turn",
   );
+});
+
+const plans = (entries: [CharacterId, Plan][]) => new Map<CharacterId, Plan>(entries);
+const ids = (characters: { id: CharacterId }[]) => characters.map((c) => c.id);
+
+test("a heal can be planned on the hex an ally's plan leaves it on, and still on where it stands now (issue #451)", () => {
+  // A stands 2 below and plans to move right below the healer; B stands right above it.
+  const state = game({ aAt: down(2), bAt: up(1) });
+  const planned = plans([[A, [{ type: "move", to: down(1) }]]]);
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, down(1))), [A]);
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, up(1))), [B]);
+  // Where A stands now isn't next to the healer.
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, down(2))), []);
+  // The healer itself on its own hex; nobody on an empty hex next to it.
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, CENTRE)), [H]);
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, at(1, 0))), []);
+  // A dead ally isn't offered, also not on its planned hex.
+  assert.deepEqual(ids(healCandidates(game({ aAt: down(2), hp: { [A]: 0 } }), planned, H, CENTRE, down(1))), []);
+});
+
+test("a hex one character stands on now and another's plan leaves it on offers both (issue #451)", () => {
+  // B stands right below the healer and moves away; A moves onto its hex.
+  const state = game({ aAt: down(2), bAt: down(1) });
+  const planned = plans([
+    [B, [{ type: "move", to: at(1, 0) }]],
+    [A, [{ type: "move", to: down(1) }]],
+  ]);
+  assert.deepEqual(ids(healCandidates(state, planned, H, CENTRE, down(1))), [A, B]);
+});
+
+test("the preview says where the target stands when the heal is carried out (issue #451)", () => {
+  const state = game({ aAt: down(2), hp: { [A]: 2 } });
+  const planned = plans([
+    [A, [{ type: "move", to: down(1) }]],
+    [H, [touch(A)]],
+  ]);
+  // A moves first: the heal goes through, on the hex A moved to.
+  const first = previewCycle(state, [A, H, B], planned);
+  assert.deepEqual(first.cancellations, []);
+  assert.deepEqual(first.heals.get(H), [{ ability: "healingTouch", targetId: A, healed: 3, hpAfter: 5 }]);
+  assert.deepEqual(first.positionsAtTurn.get(H)?.get(A), down(1));
+  // The healer goes first: A isn't next to it yet, so the heal is cancelled, on the hex A still stands on.
+  const later = previewCycle(state, [H, A, B], planned);
+  assert.deepEqual(later.cancellations, [{ type: "planCancelled", characterId: H, action: 0, reason: "not a neighbour" }]);
+  assert.deepEqual(later.positionsAtTurn.get(H)?.get(A), down(2));
 });
