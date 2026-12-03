@@ -1838,11 +1838,13 @@ ability, next to the ability itself, so a later ability mostly means adding
 its entries.
 
 - **Cooldown, for every ability**: each upgrade takes **1 turn** off the
-  cooldown, **down to 1 turn**: 4 → 3 → 2 → 1, so at most 3 upgrades. With
-  a cooldown of 0 an ability could be used every turn and would replace the
-  normal action, so 1 is the floor. The one exception is the caster's
-  [focus](#focus-rank-6), which goes down to 0 (issue #436): it does
-  nothing on its own and costs the caster's action.
+  cooldown, **down to 1 turn**: 4 → 3 → 2 → 1, so at most 3 upgrades. The
+  floor of 1 is a **balance choice**, so the strong abilities can't be used
+  every turn. It isn't about the normal action: a cooldown of 0 still means
+  at most once per plan, and a character with enough upgrades to get there
+  almost always has more than 1 action anyway (issue #453). The exceptions,
+  which go down to 0, are the caster's [focus](#focus-rank-6) (issue #436)
+  and the healer's [healing touch](#healing-touch-rank-6) (issue #453).
 - **Range, for charge only**: each upgrade adds **1** to the longest charge,
   **up to 6 hexes**: 4 → 5 → 6, so at most 2 upgrades. The shortest charge
   stays 2 hexes.
@@ -2299,8 +2301,8 @@ Added in issue #436, so every caster rank has it.
 - **On the map** a planned focus is a ring on the caster's hex with four
   ticks pointing in, like a sight. The log says which cooldowns were
   shortened.
-- **Upgrades**: only the cooldown, and **down to 0**, the one exception to
-  the floor of 1 (see [Ability upgrades](#ability-upgrades)). At cooldown 0
+- **Upgrades**: only the cooldown, and **down to 0**, an exception to the
+  floor of 1 (see [Ability upgrades](#ability-upgrades)). At cooldown 0
   it can be used **every turn**, still at most once per plan.
 
   | Upgrade | Cost of the *n*-th upgrade | Costs | Limit |
@@ -2575,8 +2577,10 @@ cooldown, the charges and at most one per plan, as for every ability.
 - **Cancelled if the target is at its max hit points** when it is carried
   out, so a heal planned just in case costs nothing. (Proposed by Claude.)
 - **1 action, cooldown 2.**
-- **Upgrades**: only the cooldown, down to 1: one upgrade, priced as other
-  cooldowns (10).
+- **Upgrades**: only the cooldown, and **down to 0** (issue #453), an
+  exception to the floor of 1 (see [Ability upgrades](#ability-upgrades)):
+  two upgrades, priced as other cooldowns (10, 40). At cooldown 0 the
+  healer can use it **every turn**, still at most once per plan.
 
 ##### Renew (rank 7)
 
